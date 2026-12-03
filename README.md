@@ -59,7 +59,7 @@ The package includes pre-built native libraries for **Linux x64**, **Windows x64
 ### Prerequisites
 
 - [.NET 10.0 SDK](https://dotnet.microsoft.com) or later
-- [Rust toolchain](https://rustup.rs/) 1.93.1
+- [Rust toolchain](https://rustup.rs/) 1.95.0
 
 ### Build
 
