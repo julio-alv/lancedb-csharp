@@ -8,14 +8,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\version.txt').Trim())</Version>
-    <PackageId>LanceDB</PackageId>
+    <PackageId>leah-lancedb-csharp</PackageId>
     <Authors>lennylxx</Authors>
-    <Description>C# SDK for LanceDB. Wraps the official Rust lancedb crate via P/Invoke, providing idiomatic C# async APIs for vector search, full-text search, hybrid search, indexing, and table management.</Description>
+    <Description>Not for public use. A test build of LanceDB for LEAH, from a fork of lennylxx/lancedb-csharp; use the LanceDB package instead. C# SDK for LanceDB. Wraps the official Rust lancedb crate via P/Invoke, providing idiomatic C# async APIs for vector search, full-text search, hybrid search, indexing, and table management.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/lennylxx/lancedb-csharp</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/lennylxx/lancedb-csharp</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/julio-alv/lancedb-csharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/julio-alv/lancedb-csharp</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>lancedb;vector-database;embeddings;vector-search;ai;machine-learning</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
@@ -57,7 +56,7 @@
   <!-- NuGet package content -->
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="\" />
-    <None Include="build\LanceDB.targets" Pack="true" PackagePath="build/LanceDB.targets" />
+    <None Include="build\LanceDB.targets" Pack="true" PackagePath="build/leah-lancedb-csharp.targets" />
   </ItemGroup>
 
 </Project>

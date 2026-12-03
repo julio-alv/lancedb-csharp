@@ -1,5 +1,11 @@
 # LanceDB C# SDK
 
+> **Not for public use.** The `leah-lancedb-csharp` package is a test build for LEAH, published from the fork
+> [julio-alv/lancedb-csharp](https://github.com/julio-alv/lancedb-csharp). It wraps a newer `lancedb` crate
+> (0.42.1) than the official package and has no support. Use the official
+> [`LanceDB`](https://www.nuget.org/packages/LanceDB) package from
+> [lennylxx/lancedb-csharp](https://github.com/lennylxx/lancedb-csharp) instead.
+
 A C# SDK for [LanceDB](https://lancedb.github.io/lancedb/) — the developer-friendly embedded vector database. This SDK wraps the official Rust [`lancedb`](https://crates.io/crates/lancedb) crate via P/Invoke, providing idiomatic C# async APIs with full feature parity to the [Python SDK](https://github.com/lancedb/lancedb/tree/main/python).
 
 ## Features

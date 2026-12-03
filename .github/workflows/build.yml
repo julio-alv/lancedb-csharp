@@ -137,7 +137,7 @@ jobs:
           for EXPECTED in \
             "lib/net8.0/lancedb.dll" \
             "lib/netstandard2.0/lancedb.dll" \
-            "build/LanceDB.targets" \
+            "build/leah-lancedb-csharp.targets" \
             "runtimes/linux-x64/native/liblancedb_ffi.so" \
             "runtimes/win-x64/native/lancedb_ffi.dll" \
             "runtimes/osx-arm64/native/liblancedb_ffi.dylib"; do
@@ -162,7 +162,7 @@ jobs:
         run: |
           cp -r samples/ConsoleSample smoke-runner && cd smoke-runner
           # Swap ProjectReference for PackageReference to the nupkg
-          sed -i 's|<ProjectReference Include=".*" />|<PackageReference Include="LanceDB" Version="*-*" />|' ConsoleSample.csproj
+          sed -i 's|<ProjectReference Include=".*" />|<PackageReference Include="leah-lancedb-csharp" Version="*-*" />|' ConsoleSample.csproj
           cp ../.github/workflows/nuget.config nuget.config
           dotnet run
 
@@ -173,7 +173,7 @@ jobs:
           name: nuget-package
           path: ./artifacts/*.nupkg
 
-  # Verifies the native auto-copy (build/LanceDB.targets) for .NET Framework consumers,
+  # Verifies the native auto-copy (build/leah-lancedb-csharp.targets) for .NET Framework consumers,
   # which have no deps.json-based native probing. Windows-only: net48 does not run on
   # Linux, and the targets file ships only the win-x64 native.
   smoke-netfx:
@@ -206,7 +206,7 @@ jobs:
           $csproj = "smoke-runner/ConsoleSample.csproj"
           $proj = Get-Content $csproj -Raw
           $proj = $proj -replace '<TargetFramework>net8.0</TargetFramework>', '<TargetFramework>net48</TargetFramework><PlatformTarget>x64</PlatformTarget><AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects><LangVersion>latest</LangVersion>'
-          $proj = $proj -replace '<ProjectReference\b[^>]*/>', '<PackageReference Include="LanceDB" Version="*-*" />'
+          $proj = $proj -replace '<ProjectReference\b[^>]*/>', '<PackageReference Include="leah-lancedb-csharp" Version="*-*" />'
           Set-Content $csproj $proj
 
           Copy-Item .github/workflows/nuget.config smoke-runner/nuget.config
