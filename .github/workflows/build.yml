@@ -24,9 +24,6 @@ jobs:
           - os: ubuntu-latest
             rid: linux-x64
             lib: liblancedb_ffi.so
-          - os: windows-latest
-            rid: win-x64
-            lib: lancedb_ffi.dll
           - os: macos-latest
             rid: osx-arm64
             lib: liblancedb_ffi.dylib
@@ -65,23 +62,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Build (Linux/macOS)
-        if: runner.os != 'Windows'
+      - name: Build
         run: ./build.sh ${{ env.BUILD_FLAG }}
 
-      - name: Build (Windows)
-        if: runner.os == 'Windows'
-        run: build.cmd ${{ env.BUILD_FLAG }}
-        shell: cmd
-
-      - name: Run tests (Linux/macOS)
-        if: runner.os != 'Windows'
+      - name: Run tests
         run: ./test.sh ${{ env.BUILD_FLAG }}
-
-      - name: Run tests (Windows)
-        if: runner.os == 'Windows'
-        run: test.cmd ${{ env.BUILD_FLAG }}
-        shell: cmd
 
       - name: Upload native library
         uses: actions/upload-artifact@v6
@@ -105,12 +90,6 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: native-linux-x64
-          path: pinvoke/target/${{ inputs.configuration == 'Release' && 'release' || 'debug' }}/
-
-      - name: Download Windows native library
-        uses: actions/download-artifact@v7
-        with:
-          name: native-win-x64
           path: pinvoke/target/${{ inputs.configuration == 'Release' && 'release' || 'debug' }}/
 
       - name: Download macOS arm64 native library
@@ -137,9 +116,7 @@ jobs:
           for EXPECTED in \
             "lib/net8.0/lancedb.dll" \
             "lib/netstandard2.0/lancedb.dll" \
-            "build/leah-lancedb-csharp.targets" \
             "runtimes/linux-x64/native/liblancedb_ffi.so" \
-            "runtimes/win-x64/native/lancedb_ffi.dll" \
             "runtimes/osx-arm64/native/liblancedb_ffi.dylib"; do
             if echo "$CONTENTS" | grep -q "$EXPECTED"; then
               echo "  ✓ $EXPECTED"
@@ -172,45 +149,3 @@ jobs:
         with:
           name: nuget-package
           path: ./artifacts/*.nupkg
-
-  # Verifies the native auto-copy (build/leah-lancedb-csharp.targets) for .NET Framework consumers,
-  # which have no deps.json-based native probing. Windows-only: net48 does not run on
-  # Linux, and the targets file ships only the win-x64 native.
-  smoke-netfx:
-    needs: build
-    runs-on: windows-latest
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Download Windows native library
-        uses: actions/download-artifact@v7
-        with:
-          name: native-win-x64
-          path: pinvoke/target/${{ inputs.configuration == 'Release' && 'release' || 'debug' }}/
-
-      - name: Pack LanceDB with win-x64 native
-        run: dotnet pack src/lancedb.csproj -c ${{ inputs.configuration || 'Debug' }} -o artifacts
-
-      - name: Build and run net48 smoke test
-        shell: pwsh
-        env:
-          LANCEDB_LOCAL_FEED: ${{ github.workspace }}/artifacts
-        run: |
-          Copy-Item -Recurse samples/ConsoleSample smoke-runner
-          $csproj = "smoke-runner/ConsoleSample.csproj"
-          $proj = Get-Content $csproj -Raw
-          $proj = $proj -replace '<TargetFramework>net8.0</TargetFramework>', '<TargetFramework>net48</TargetFramework><PlatformTarget>x64</PlatformTarget><AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects><LangVersion>latest</LangVersion>'
-          $proj = $proj -replace '<ProjectReference\b[^>]*/>', '<PackageReference Include="leah-lancedb-csharp" Version="*-*" />'
-          Set-Content $csproj $proj
-
-          Copy-Item .github/workflows/nuget.config smoke-runner/nuget.config
-
-          dotnet build $csproj -c Release
-          & "smoke-runner/bin/Release/net48/ConsoleSample.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -44,14 +44,13 @@ Or add it to your `.csproj`:
 <PackageReference Include="LanceDB" Version="2.5.0" />
 ```
 
-The package includes pre-built native libraries for **Linux x64**, **Windows x64**, and **macOS arm64**. No Rust toolchain required.
+The package includes pre-built native libraries for **Linux x64** and **macOS arm64**. `leah-lancedb-csharp` has no Windows build. No Rust toolchain required.
 
 ### Supported Platforms
 
 | Platform | Runtime | Status |
 |----------|---------|--------|
 | Linux x64 | .NET 8.0+ / .NET Standard 2.0 | ✅ |
-| Windows x64 | .NET 8.0+ / .NET Standard 2.0 | ✅ |
 | macOS arm64 | .NET 8.0+ / .NET Standard 2.0 | ✅ |
 
 ## Building from Source
