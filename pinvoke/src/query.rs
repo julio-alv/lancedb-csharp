@@ -313,7 +313,9 @@ pub(crate) fn apply_vector_params(
         vq = vq.distance_type(dt);
     }
     if let Some(nprobes) = params.nprobes {
-        vq = vq.nprobes(nprobes as usize);
+        vq = vq
+            .nprobes(nprobes as usize)
+            .map_err(|e| format!("Invalid nprobes: {}", e))?;
     }
     if let Some(rf) = params.refine_factor {
         vq = vq.refine_factor(rf);

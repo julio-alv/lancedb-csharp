@@ -126,6 +126,16 @@ namespace lancedb.tests
         }
 
         [Fact]
+        public async Task SetLsmWriteSpec_WithoutPrimaryKey_Throws()
+        {
+            using var fixture = await TestFixture.CreateWithTable("lsm_nopk", CreateTwoColumnBatch(10));
+
+            var ex = await Assert.ThrowsAsync<LanceDbException>(
+                () => fixture.Table.SetLsmWriteSpec(LsmWriteSpec.Unsharded()));
+            Assert.Contains("requires the table to declare an unenforced primary key", ex.Message);
+        }
+
+        [Fact]
         public async Task UnsetLsmWriteSpec_NotSet_Throws()
         {
             using var fixture = await TestFixture.CreateWithTable("lsm_unsetnone", CreateTwoColumnBatch(10));

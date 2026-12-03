@@ -126,6 +126,7 @@ pub fn ffi_to_index_type(i: i32) -> Result<lancedb::index::IndexType, String> {
 }
 
 /// Converts a LanceDB IndexType to an FFI integer.
+/// Returns -1 for a type the C# enum does not have.
 pub fn index_type_to_ffi(t: &lancedb::index::IndexType) -> i32 {
     use lancedb::index::IndexType;
     match t {
@@ -141,6 +142,7 @@ pub fn index_type_to_ffi(t: &lancedb::index::IndexType) -> i32 {
         IndexType::LabelList => 9,
         IndexType::FTS => 10,
         IndexType::Fm => 11,
+        _ => -1,
     }
 }
 

@@ -1,9 +1,9 @@
 use lance_namespace::models::{
     CreateNamespaceRequest, DescribeNamespaceRequest, DropNamespaceRequest,
-    ListNamespacesRequest, ListTablesRequest,
 };
 use lancedb::connection::Connection;
 use lancedb::database::CreateTableMode;
+use lancedb::listing::ListingOptions;
 use libc::c_char;
 use std::ffi::CString;
 
@@ -332,19 +332,18 @@ pub extern "C" fn connection_list_tables(
     let page_token_str = ffi::parse_optional_string(page_token);
     let namespace_list = ffi::parse_optional_json_list(namespace_json);
     crate::spawn(async move {
-        let mut request = ListTablesRequest::new();
-        request.page_token = page_token_str;
+        let mut options = ListingOptions::default();
+        options.page_token = page_token_str;
         if limit > 0 {
-            request.limit = Some(limit as i32);
+            options.page_limit = Some(limit);
         }
-        if let Some(ns) = namespace_list {
-            request.id = Some(ns);
-        }
-        match connection.list_tables(request).await {
-            Ok(response) => {
+        let mut listing = connection.list_tables(&namespace_list.unwrap_or_default(), options);
+        match listing.next_page().await {
+            Ok(page) => {
+                let (tables, page_token) = page.map(|p| (p.items, p.page_token)).unwrap_or_default();
                 let json = sonic_rs::json!({
-                    "tables": response.tables,
-                    "page_token": response.page_token,
+                    "tables": tables,
+                    "page_token": page_token,
                 });
                 let json_str = sonic_rs::to_string(&json).unwrap_or_default();
                 let c_str = CString::new(json_str).unwrap_or_default();
@@ -439,17 +438,18 @@ pub extern "C" fn connection_list_namespaces(
     let page_token_str = ffi::parse_optional_string(page_token);
     let connection = ffi_clone_arc!(connection_ptr, Connection);
     crate::spawn(async move {
-        let mut request = ListNamespacesRequest::new();
-        request.id = Some(parent_ns.unwrap_or_default());
-        request.page_token = page_token_str;
+        let mut options = ListingOptions::default();
+        options.page_token = page_token_str;
         if limit > 0 {
-            request.limit = Some(limit);
+            options.page_limit = Some(limit as u32);
         }
-        match connection.list_namespaces(request).await {
-            Ok(response) => {
+        let mut listing = connection.list_namespaces(&parent_ns.unwrap_or_default(), options);
+        match listing.next_page().await {
+            Ok(page) => {
+                let (namespaces, page_token) = page.map(|p| (p.items, p.page_token)).unwrap_or_default();
                 let json = sonic_rs::json!({
-                    "namespaces": response.namespaces,
-                    "page_token": response.page_token,
+                    "namespaces": namespaces,
+                    "page_token": page_token,
                 });
                 let json_str = sonic_rs::to_string(&json).unwrap_or_default();
                 let c_str = CString::new(json_str).unwrap_or_default();

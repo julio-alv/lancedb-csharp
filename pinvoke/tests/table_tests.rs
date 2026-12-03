@@ -846,6 +846,7 @@ fn test_table_set_unset_lsm_write_spec_unsharded_round_trips() {
     let conn_ptr = common::connect_sync(tmp.path().to_str().unwrap());
     let table_ptr = common::create_table_sync(conn_ptr, "lsm_unsharded_ffi");
     common::add_sync(table_ptr, vec![create_test_batch(10)]);
+    set_primary_key_sync(table_ptr, "id");
 
     let column = std::ffi::CString::new("").unwrap();
     let indexes_json = std::ffi::CString::new("[]").unwrap();
@@ -879,6 +880,7 @@ fn test_table_set_lsm_write_spec_bucket_succeeds() {
     let conn_ptr = common::connect_sync(tmp.path().to_str().unwrap());
     let table_ptr = common::create_table_sync(conn_ptr, "lsm_bucket_ffi");
     common::add_sync(table_ptr, vec![create_test_batch(10)]);
+    set_primary_key_sync(table_ptr, "id");
 
     let column = std::ffi::CString::new("id").unwrap();
     let indexes_json = std::ffi::CString::new("[]").unwrap();
@@ -898,6 +900,46 @@ fn test_table_set_lsm_write_spec_bucket_succeeds() {
 
     table_close(table_ptr);
     connection_close(conn_ptr);
+}
+
+#[test]
+fn test_table_set_lsm_write_spec_without_primary_key_errors() {
+    let ctx = common::FfiTestContext::new();
+    let tmp = TempDir::new().unwrap();
+    let conn_ptr = common::connect_sync(tmp.path().to_str().unwrap());
+    let table_ptr = common::create_table_sync(conn_ptr, "lsm_no_pk_ffi");
+    common::add_sync(table_ptr, vec![create_test_batch(10)]);
+
+    let column = std::ffi::CString::new("").unwrap();
+    let indexes_json = std::ffi::CString::new("[]").unwrap();
+    let defaults_json = std::ffi::CString::new("{}").unwrap();
+
+    table_set_lsm_write_spec(
+        table_ptr,
+        2, // unsharded
+        column.as_ptr(),
+        0,
+        indexes_json.as_ptr(),
+        defaults_json.as_ptr(),
+        common::ffi_callback,
+        ctx.user_data(),
+    );
+    let (result, error) = ctx.wait_raw();
+    assert!(result.is_null());
+    assert!(!error.is_null());
+    let message = unsafe { std::ffi::CStr::from_ptr(error) }.to_str().unwrap().to_string();
+    free_string(error as *mut libc::c_char);
+    assert!(message.contains("requires the table to declare an unenforced primary key"), "{}", message);
+
+    table_close(table_ptr);
+    connection_close(conn_ptr);
+}
+
+fn set_primary_key_sync(table_ptr: *const lancedb::Table, column: &str) {
+    let ctx = common::FfiTestContext::new();
+    let columns_json = std::ffi::CString::new(format!(r#"["{}"]"#, column)).unwrap();
+    table_set_unenforced_primary_key(table_ptr, columns_json.as_ptr(), common::ffi_callback, ctx.user_data());
+    ctx.wait_success();
 }
 
 #[test]

@@ -1,6 +1,6 @@
 use lancedb::index::Index as LanceIndex;
 use lancedb::query::ExecutableQuery;
-use lancedb::table::{ColumnAlteration, LsmWriteSpec, NewColumnTransform, OptimizeAction, Table};
+use lancedb::table::{ColumnAlteration, NewColumnTransform, OptimizeAction, RTEWriteSpec, Table};
 use libc::c_char;
 use sonic_rs::JsonValueTrait;
 use std::ffi::CString;
@@ -818,6 +818,7 @@ fn build_index(index_type: i32, config: &sonic_rs::Value) -> Result<LanceIndex, 
             }
             Ok(LanceIndex::IvfRq(builder))
         }
+        other => Err(format!("Unsupported index type: {:?}", other)),
     }
 }
 
@@ -878,7 +879,7 @@ pub extern "C" fn table_add_columns(
 
     crate::spawn(async move {
         let transform = NewColumnTransform::SqlExpressions(pairs);
-        match table.add_columns(transform, None).await {
+        match table.add_columns().transform(transform).execute().await {
             Ok(result) => {
                 completion(result.version as *const std::ffi::c_void, std::ptr::null(), user_data.as_ptr());
             }
@@ -908,7 +909,7 @@ pub extern "C" fn table_add_columns_null(
 
     crate::spawn(async move {
         let transform = NewColumnTransform::AllNulls(schema);
-        match table.add_columns(transform, None).await {
+        match table.add_columns().transform(transform).execute().await {
             Ok(result) => {
                 completion(result.version as *const std::ffi::c_void, std::ptr::null(), user_data.as_ptr());
             }
@@ -1334,7 +1335,7 @@ pub extern "C" fn table_set_unenforced_primary_key(
     });
 }
 
-/// Install an LsmWriteSpec on the table, selecting Lance's MemWAL LSM-style
+/// Install an RTEWriteSpec on the table, selecting Lance's MemWAL LSM-style
 /// write path for future `merge_insert` calls.
 ///
 /// `kind` selects the sharding strategy: 0 = bucket, 1 = identity,
@@ -1364,15 +1365,15 @@ pub extern "C" fn table_set_lsm_write_spec(
         crate::ffi::parse_optional_json_map(writer_config_defaults_json).unwrap_or_default();
 
     let base = match kind {
-        0 => LsmWriteSpec::bucket(column, num_buckets),
-        1 => LsmWriteSpec::identity(column),
-        2 => LsmWriteSpec::unsharded(),
+        0 => RTEWriteSpec::bucket(column, num_buckets),
+        1 => RTEWriteSpec::identity(column),
+        2 => RTEWriteSpec::unsharded(),
         _ => {
             callback_error(
                 completion,
                 user_data,
                 lancedb::Error::InvalidInput {
-                    message: format!("unknown LsmWriteSpec kind: {}", kind),
+                    message: format!("unknown RTEWriteSpec kind: {}", kind),
                 },
             );
             return;
@@ -1383,14 +1384,14 @@ pub extern "C" fn table_set_lsm_write_spec(
         .with_writer_config_defaults(writer_config_defaults);
 
     crate::spawn(async move {
-        match table.set_lsm_write_spec(spec).await {
+        match table.enable_rte(spec).await {
             Ok(()) => completion(std::ptr::null(), std::ptr::null(), user_data.as_ptr()),
             Err(e) => callback_error(completion, user_data, e),
         }
     });
 }
 
-/// Remove the LsmWriteSpec from the table, reverting to the standard
+/// Remove the RTEWriteSpec from the table, reverting to the standard
 /// `merge_insert` write path. Errors if no spec is currently set.
 #[unsafe(no_mangle)]
 pub extern "C" fn table_unset_lsm_write_spec(
@@ -1401,7 +1402,7 @@ pub extern "C" fn table_unset_lsm_write_spec(
     let user_data = UserData(user_data);
     let table = ffi_clone_arc!(table_ptr, Table);
     crate::spawn(async move {
-        match table.unset_lsm_write_spec().await {
+        match table.disable_rte().await {
             Ok(()) => completion(std::ptr::null(), std::ptr::null(), user_data.as_ptr()),
             Err(e) => callback_error(completion, user_data, e),
         }
@@ -1420,7 +1421,7 @@ pub extern "C" fn table_close_lsm_writers(
     let user_data = UserData(user_data);
     let table = ffi_clone_arc!(table_ptr, Table);
     crate::spawn(async move {
-        match table.close_lsm_writers().await {
+        match table.close_rte_writers().await {
             Ok(()) => completion(std::ptr::null(), std::ptr::null(), user_data.as_ptr()),
             Err(e) => callback_error(completion, user_data, e),
         }
@@ -1591,9 +1592,9 @@ pub extern "C" fn table_merge_insert(
         // Only forward use_lsm_write when the caller explicitly sets it
         // (sentinel `-1` means "leave the builder's default in place").
         if use_lsm_write == 0 {
-            builder.use_lsm_write(false);
+            builder.use_rte(false);
         } else if use_lsm_write == 1 {
-            builder.use_lsm_write(true);
+            builder.use_rte(true);
         }
 
         let reader = arrow_array::RecordBatchIterator::new(

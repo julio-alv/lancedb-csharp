@@ -101,23 +101,23 @@ namespace lancedb.tests
         }
 
         [Fact]
-        public async Task NearestToText_MultiMatchAndOperator_RequiresAllTerms()
+        public async Task NearestToText_MultiMatchAndOperator_RequiresAllTermsInOneColumn()
         {
             using var fixture = await TestFixture.CreateMultiTextFixture("ftq_multi_and");
             await fixture.Table.CreateIndex(new[] { "title" }, new FtsIndex());
             await fixture.Table.CreateIndex(new[] { "body" }, new FtsIndex());
 
-            // AND requires both "apple" and "recipe" to be present. Row 2
-            // ("cherry cake" / "fig jam recipe") has no "apple", so it is excluded;
-            // rows 0 and 1 remain. This differs from the OR result (all three rows).
+            // AND applies to each column on its own: a row matches when one column
+            // holds both "apple" and "recipe". Only row 1's body ("apple sauce
+            // recipe") does. Row 0 splits the terms across title and body, and
+            // row 2 has no "apple". The OR result is all three rows.
             var query = new MultiMatchQuery(
                 "apple recipe", new[] { "title", "body" }, @operator: FullTextOperator.And);
             using var q = fixture.Table.Query().NearestToText(query);
             var rows = await q.ToList();
 
-            Assert.Equal(2, rows.Count);
-            var ids = rows.Select(r => (int)r["id"]!).OrderBy(i => i).ToArray();
-            Assert.Equal(new[] { 0, 1 }, ids);
+            var row = Assert.Single(rows);
+            Assert.Equal(1, (int)row["id"]!);
         }
 
         [Fact]
